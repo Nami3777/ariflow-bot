@@ -135,13 +135,11 @@ state.py  — in-memory shift state (resets on new CSV upload)
 | Command | What it does |
 |---|---|
 | `/dashboard` | Live shift overview — auto-refreshes every 30s |
-| `/status` | System health check |
 | `/preview [name]` | Shows the briefing that operator would receive |
 | `/briefing` | Pushes briefings to all registered operators |
 | `/sick [name]` | Marks operator absent, finds compatible replacement, notifies them |
 | `/trn_start [name]` | Operator starts training slot; finds temporary cover |
 | `/trn_end [name]` | Operator returns; releases cover back to standby |
-| `/swap [name1] [name2]` | Requests a station swap |
 | `/approve_swap [id]` | Approves a pending swap |
 | `/cancel_swap [id]` | Cancels a pending swap |
 
@@ -156,6 +154,8 @@ state.py  — in-memory shift state (resets on new CSV upload)
 | Action | What it does |
 |---|---|
 | Scan entrance QR code | Check in and instantly receive your personalised shift briefing |
+| `/status` | System health check |
+| `/swap [name1] [name2]` | Requests a station swap |
 
 ---
 
@@ -198,7 +198,7 @@ Each operator receives this on check-in:
 ⏱ Training Slot: 17:30–18:30   SOP#00006
 
 📢 Announcements:
-  • Demo at 3:00 PM — visitors on floor, maintain station cleanliness
+  • Demo at 15:30 — keep the station clear
 ```
 
 - **Tasks**: 4 SOPs assigned for the day, each lasting 2 hours, with the target count
@@ -231,9 +231,7 @@ The schedule CSV is uploaded by the supervisor at the start of each shift. It is
 
 | Column | Description | Example |
 |---|---|---|
-| `shift_date` | Date of the shift | `2026-04-12` |
 | `operator_name` | Full name (must match `operators.json`) | `Lina Park`, `Emir Aslan` |
-| `station` | Station ID | `A-7`, `B-5`, `DF C-1` |
 | `station_type` | Robot model at that station | `S-Beta`, `D-Alpha` |
 | `shift_start` | Shift start time HH:MM | `14:30` |
 | `shift_end` | Shift end time HH:MM | `23:00` |
@@ -245,6 +243,13 @@ The schedule CSV is uploaded by the supervisor at the start of each shift. It is
 | `sop3` | Task 3 SOP with target | `SOP#00001(110)` |
 | `sop4` | Task 4 SOP with target | `SOP#00020(80)` |
 | `status` | `active` or `unassigned` | `active` |
+
+### Optional Columns
+
+| Column | Description | Example |
+|---|---|---|
+| `shift_date` | Date of the shift. If omitted, the bot records the date as `unknown`. | `2026-04-12` |
+| `station` | Station ID. Read when present; may be empty for unassigned operators. | `A-7`, `B-5`, `DF C-1` |
 
 ### SOP Format
 
@@ -362,11 +367,11 @@ When scanned: Telegram opens → bot records operator name + timestamp, writes t
 Every significant event is written to `logs/audit.log` with a UTC timestamp:
 
 ```
-[2026-04-12T06:15:00Z] SICK: Tamara absent. Pierre reallocated to B-2 (D-Alpha).
-[2026-04-12T07:00:00Z] TRN_START: Serena on training slot. Camille covering B-5 (S-Gamma).
-[2026-04-12T07:30:00Z] TRN_END: Serena returned to station B-5.
-[2026-04-12T08:00:00Z] SWAP approved: Alonso ↔ Luca.
-[2026-04-12T08:05:00Z] ACK: Luca acknowledged rules v1.
+[2026-04-12T06:15:00+00:00] SICK: Tamara absent. Pierre reallocated to B-2 (D-Alpha).
+[2026-04-12T07:00:00+00:00] TRN_START: Serena on training slot. Camille covering B-5 (S-Gamma).
+[2026-04-12T07:30:00+00:00] TRN_END: Serena returned to station B-5.
+[2026-04-12T08:00:00+00:00] SWAP approved: Alonso ↔ Luca.
+[2026-04-12T08:05:00+00:00] ACK: Luca acknowledged rules v1.
 ```
 
 The log is append-only and does not reset between bot restarts — it persists across shifts.
@@ -394,6 +399,8 @@ ariflow-bot/
 │   ├── rules_ack.py         # Agent 4: /update + QR + ack tracking
 │   ├── shift_coordinator.py # Agent 5: /trn_start /trn_end /swap
 │   └── dashboard.py         # Live /dashboard view
+├── assets/
+│   └── screenshot.png       # README demo screenshot
 ├── data/
 │   ├── sample_schedule.csv  # Full shift schedule (morning + afternoon, anonymised)
 │   ├── capabilities.json    # Operator → qualified station types
