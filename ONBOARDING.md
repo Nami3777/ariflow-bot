@@ -1,6 +1,6 @@
-# AriBot — Operator Onboarding Guide
+# FloorPulse — Operator Onboarding Guide
 
-**System**: Ariflow Bot (`@ariflow_bot`)
+**System**: FloorPulse (`@ariflow_bot`)
 **Purpose**: Replaces manual shift coordination (group chats, whiteboards, spreadsheets) with structured check-in, automated briefings, and capability-matched reallocation.
 **Audience**: Supervisors and operators joining for the first time.
 
@@ -8,7 +8,7 @@
 
 ## What Changes for You
 
-| Before AriBot | With AriBot |
+| Before FloorPulse | With FloorPulse |
 |---|---|
 | Supervisor manually sends shift briefings to each operator | Each operator scans one QR code → receives personalised briefing instantly |
 | Sick-leave replacement found by memory or whiteboard | Bot matches capability matrix → notifies replacement automatically |
@@ -23,7 +23,7 @@
 ### 1.1 Start the bot
 
 ```bash
-cd path/to/agile-workflow
+cd path/to/ariflow-bot
 pip install -r requirements.txt
 python main.py
 ```
@@ -46,7 +46,14 @@ Add this to `data/operators.json`:
 }
 ```
 
-Add your name to `config.py` as a supervisor ID so you have access to all supervisor commands.
+Add your Telegram chat ID to `SUPERVISOR_IDS` in `.env` (comma-separated if there is more than one supervisor) so you have access to all supervisor commands.
+
+Example `.env` entries:
+
+```
+BOT_TOKEN=your-bot-token
+SUPERVISOR_IDS=1234567890
+```
 
 ### 1.3 Register each operator
 
@@ -54,7 +61,7 @@ Each operator must send `/start` to `@ariflow_bot` once. Collect their chat IDs 
 
 ```json
 {
-  "Namyun":   0,
+  "Lina Park":   0,
   "Hamish":   0,
   "Rafael":   0
 }
@@ -68,7 +75,7 @@ Edit `data/capabilities.json` to reflect each operator's qualified station types
 
 ```json
 {
-  "Namyun":  ["S-Beta", "S-Alpha"],
+  "Lina Park":  ["S-Beta", "S-Alpha"],
   "Hamish":  ["D-Alpha", "S-Gamma", "S-Beta"],
   "Rafael":  ["S-Beta"]
 }
@@ -100,7 +107,7 @@ The shift schedule CSV is the single source of truth. It must be uploaded at the
 | Column | Example |
 |---|---|
 | `shift_date` | `2026-04-12` |
-| `operator_name` | `Namyun` (must match `operators.json`) |
+| `operator_name` | `Lina Park` (must match `operators.json`) |
 | `station` | `A-7` |
 | `station_type` | `S-Beta` |
 | `shift_start` | `14:30` |
@@ -126,7 +133,7 @@ Operators on standby: set `status = unassigned`, leave station and SOP columns e
 ### 2.3 Operator briefing (what each operator sees on check-in)
 
 ```
-✅ Checked in — Good afternoon, Namyun!
+✅ Checked in — Good afternoon, Lina Park!
 
 📍 Station A-7 — S-Beta
 ⏰ Shift: 14:30 – 23:00
@@ -160,14 +167,14 @@ Shows all operators, their stations, check-in status, and current activity. Auto
 ### 3.2 Sick leave
 
 ```
-/sick Namyun
+/sick Lina Park
 ```
 
 What happens:
-1. Namyun marked absent
-2. Bot scans standby pool for an operator qualified for Namyun's station type
+1. Lina Park marked absent
+2. Bot scans standby pool for an operator qualified for Lina Park's station type
 3. First match is reassigned and notified via Telegram DM
-4. Event logged: `SICK: Namyun absent. Hamish reallocated to A-7 (S-Beta).`
+4. Event logged: `SICK: Lina Park absent. Hamish reallocated to A-7 (S-Beta).`
 
 If no qualified standby operator is available, the bot alerts the supervisor immediately with station type and gap details.
 
@@ -175,20 +182,20 @@ If no qualified standby operator is available, the bot alerts the supervisor imm
 
 **Operator starts training slot:**
 ```
-/trn_start Namyun
+/trn_start Lina Park
 ```
 Bot finds a standby operator qualified for A-7 and sends them a cover request.
 
 **Operator returns:**
 ```
-/trn_end Namyun
+/trn_end Lina Park
 ```
 Cover operator released back to standby.
 
 ### 3.4 Station swaps
 
 ```
-/swap Namyun Hamish
+/swap Lina Park Hamish
 ```
 
 Submits a swap request. Supervisor reviews and approves:
@@ -274,7 +281,7 @@ When a safety update is issued, a new QR code will appear on the floor. Scan it 
 | Operator not receiving briefing | Chat ID is `0` in `operators.json` | Operator sends `/start` to bot; add chat ID to file |
 | No standby replacement found | Capability matrix does not cover the station type | Update `data/capabilities.json`; if urgent, assign manually |
 | Old acknowledgment QR still scanning | Bot version mismatch or cached QR | Run `/update` again to generate a fresh QR; old QR is invalidated |
-| Bot not responding | Bot process stopped | Restart: `python main.py` in the agile-workflow directory |
+| Bot not responding | Bot process stopped | Restart: `python main.py` in the ariflow-bot directory |
 | Check-in not working | CSV not yet uploaded, or name mismatch | Re-upload CSV; verify operator name in CSV matches `operators.json` exactly |
 
 ---
@@ -284,9 +291,9 @@ When a safety update is issued, a new QR code will appear on the floor. Scan it 
 All events are written to `logs/audit.log` with UTC timestamps. The log is append-only and persists across restarts.
 
 ```
-[2026-04-12T06:15:00Z] SICK: Namyun absent. Hamish reallocated to A-7 (S-Beta).
-[2026-04-12T07:00:00Z] TRN_START: Rafael on training slot. Namyun covering B-5 (S-Gamma).
-[2026-04-12T07:30:00Z] TRN_END: Rafael returned to station B-5.
+[2026-04-12T06:15:00Z] SICK: Lina Park absent. Hamish reallocated to A-7 (S-Beta).
+[2026-04-12T07:00:00Z] TRN_START: Rafael on training slot. Hamish covering A-6 (S-Beta).
+[2026-04-12T07:30:00Z] TRN_END: Rafael returned to station A-6.
 [2026-04-12T08:00:00Z] SWAP approved: Alonso ↔ Luca.
 ```
 

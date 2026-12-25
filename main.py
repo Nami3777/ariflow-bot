@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from pathlib import Path
 from config import BOT_TOKEN
 from orchestrator import build_application
 
@@ -8,10 +9,13 @@ logging.basicConfig(
     level=logging.INFO,
 )
 
+LOGS_DIR = Path(__file__).parent / "logs"
+
 
 async def main():
+    LOGS_DIR.mkdir(exist_ok=True)
     app = build_application(BOT_TOKEN)
-    print("ariflow_bot is running. Press Ctrl+C to stop.")
+    print("FloorPulse is running. Press Ctrl+C to stop.")
     async with app:
         await app.start()
         await app.updater.start_polling(drop_pending_updates=True)
