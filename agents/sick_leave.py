@@ -26,6 +26,7 @@ def _load_operator_ids() -> dict[str, int]:
 
 
 def _audit(message: str):
+    AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).isoformat()
     with open(AUDIT_LOG, "a") as f:
         f.write(f"[{ts}] {message}\n")

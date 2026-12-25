@@ -28,6 +28,7 @@ def _load_operator_ids() -> dict[str, int]:
 
 
 def _audit(message: str):
+    AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).isoformat()
     with open(AUDIT_LOG, "a") as f:
         f.write(f"[{ts}] {message}\n")
@@ -137,7 +138,7 @@ async def handle_approve_swap(update: Update, context: ContextTypes.DEFAULT_TYPE
         await update.message.reply_text("Usage: /approve_swap [swap_id]")
         return
 
-    swap_id = context.args[0]
+    swap_id = " ".join(context.args)
     if swap_id not in _pending_swaps:
         await update.message.reply_text("No pending swap with that ID.")
         return
@@ -156,7 +157,7 @@ async def handle_cancel_swap(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text("Usage: /cancel_swap [swap_id]")
         return
 
-    swap_id = context.args[0]
+    swap_id = " ".join(context.args)
     if _pending_swaps.pop(swap_id, None):
         await update.message.reply_text(f"Swap {swap_id} cancelled.")
     else:

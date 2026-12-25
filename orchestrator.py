@@ -80,7 +80,8 @@ def _schedule_guard(handler):
 
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
-        await update.message.reply_text(f"Ariflow Bot online.\n\n{HELP_TEXT}")
+        logger.info("/start from chat_id=%s", update.effective_user.id)
+        await update.message.reply_text(f"FloorPulse online.\n\n{HELP_TEXT}")
         return
 
     arg = context.args[0]
@@ -89,7 +90,8 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif arg.startswith("ack_"):
         await handle_ack_deeplink(update, context)
     else:
-        await update.message.reply_text(f"Ariflow Bot online.\n\n{HELP_TEXT}")
+        logger.info("/start from chat_id=%s", update.effective_user.id)
+        await update.message.reply_text(f"FloorPulse online.\n\n{HELP_TEXT}")
 
 
 async def handle_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -104,7 +106,7 @@ async def handle_error(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.error("Unhandled exception", exc_info=context.error)
     if isinstance(update, Update) and update.effective_message:
         await update.effective_message.reply_text(
-            "An internal error occurred. The supervisor has been notified."
+            "An internal error occurred. Please retry the command or contact a supervisor."
         )
 
 

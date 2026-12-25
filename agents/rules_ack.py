@@ -12,6 +12,14 @@ logger = logging.getLogger(__name__)
 
 BOT_USERNAME = "ariflow_bot"
 OPERATORS_PATH = Path(__file__).parent.parent / "data" / "operators.json"
+AUDIT_LOG = Path(__file__).parent.parent / "logs" / "audit.log"
+
+
+def _audit(message: str):
+    AUDIT_LOG.parent.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now(timezone.utc).isoformat()
+    with open(AUDIT_LOG, "a") as f:
+        f.write(f"[{ts}] {message}\n")
 
 
 def _chat_id_to_name(chat_id: int) -> str | None:
@@ -78,6 +86,7 @@ async def handle_ack_deeplink(update: Update, context: ContextTypes.DEFAULT_TYPE
     from state import AckRecord
     state.ack_records[operator_name] = AckRecord(name=operator_name, timestamp=ts)
     state.pending_acks.discard(operator_name)
+    _audit(f"ACK: {operator_name} acknowledged rules v{version}.")
 
     await update.message.reply_text(f"Acknowledged. Thank you, {operator_name}.")
 

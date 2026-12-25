@@ -1,12 +1,16 @@
-# AriBot — Robotics Teleoperation Workflow Bot
+# FloorPulse — Robotics Teleoperation Workflow Bot
 
 A Telegram bot that manages robotics factory shift operations: operator check-in with personalised briefings, sick-leave reallocation, safety rules acknowledgment, training slot coordination, and ad-hoc announcements.
 
 Built as a portfolio project demonstrating agent-based workflow automation and GRC skills — specifically role-based access control, capability-gated reallocation, change approval workflows, safety acknowledgment tracking, and a full audit trail — modeled on operational patterns in a physical AI / robotics environment.
 
+## Why I built this
+
+I built FloorPulse after seeing shift coordination run through group chats, whiteboards, and spreadsheets. Operators needed a phone-first way to check in and receive only their own station, SOPs, and training slot. Supervisors needed a faster way to cover sick leave and training slots without assigning someone unqualified for that station type, plus a record of who acknowledged each safety update. This bot is that workflow in a form a small team can run from Telegram.
+
 > **Privacy note**: Operator names and station identifiers in the sample data (`data/`) are fully anonymised — fictional names and generic codes are used in place of real individuals or proprietary terminology. The operational logic reflects genuine patterns from a robotics assembly environment.
 
-![AriBot shift coordination demo](assets/screenshot.png)
+![FloorPulse shift coordination demo](assets/screenshot.png)
 
 ---
 
@@ -97,7 +101,7 @@ I considered treating safety updates as normal announcements. I rejected that be
 ## Architecture
 
 ```
-Telegram Bot (AriBot)
+Telegram Bot (FloorPulse)
         ↓
 Orchestrator  — validates input, guards schedule state, routes to agents
         ↓
@@ -125,16 +129,21 @@ state.py  — in-memory shift state (resets on new CSV upload)
 | `/entry_qr` | Generates the entrance QR code to post at the door |
 | `/announce [text]` | Adds an announcement to all subsequent briefings |
 | `/remove_announcement [number]` | Removes a specific announcement by number |
+| `/clear_announcements` | Removes all announcements |
 
 **During shift**
 | Command | What it does |
 |---|---|
 | `/dashboard` | Live shift overview — auto-refreshes every 30s |
+| `/status` | System health check |
+| `/preview [name]` | Shows the briefing that operator would receive |
+| `/briefing` | Pushes briefings to all registered operators |
 | `/sick [name]` | Marks operator absent, finds compatible replacement, notifies them |
 | `/trn_start [name]` | Operator starts training slot; finds temporary cover |
 | `/trn_end [name]` | Operator returns; releases cover back to standby |
 | `/swap [name1] [name2]` | Requests a station swap |
 | `/approve_swap [id]` | Approves a pending swap |
+| `/cancel_swap [id]` | Cancels a pending swap |
 
 **Safety**
 | Command | What it does |
@@ -175,7 +184,7 @@ Unassigned (standby) operators also receive a message confirming they are on sta
 Each operator receives this on check-in:
 
 ```
-✅ Checked in — Good afternoon, Namyun!
+✅ Checked in — Good afternoon, Lina Park!
 
 📍 Station A-7 — S-Beta
 ⏰ Shift: 14:30 – 23:00
@@ -223,7 +232,7 @@ The schedule CSV is uploaded by the supervisor at the start of each shift. It is
 | Column | Description | Example |
 |---|---|---|
 | `shift_date` | Date of the shift | `2026-04-12` |
-| `operator_name` | Full name (must match `operators.json`) | `Namyun`, `Emir Aslan` |
+| `operator_name` | Full name (must match `operators.json`) | `Lina Park`, `Emir Aslan` |
 | `station` | Station ID | `A-7`, `B-5`, `DF C-1` |
 | `station_type` | Robot model at that station | `S-Beta`, `D-Alpha` |
 | `shift_start` | Shift start time HH:MM | `14:30` |
@@ -293,7 +302,7 @@ Maps each operator to the station types they are trained for. Used by sick-leave
 
 ```json
 {
-  "Namyun": ["S-Beta", "S-Alpha"],
+  "Lina Park": ["S-Beta", "S-Alpha"],
   "Hamish": ["D-Alpha", "S-Gamma", "S-Beta"]
 }
 ```
@@ -313,14 +322,14 @@ Maps operator names to their Telegram chat IDs. Required for:
 
 ```json
 {
-  "Namyun": 0,
+  "Lina Park": 0,
   "Rafael": 0
 }
 ```
 
 `0` means not yet registered — the bot will skip DMs and warn the supervisor.
 
-**How to find a chat ID**: operator sends `/start` to `@ariflow_bot`. The bot logs the incoming update — look for `chat_id=XXXXXXXXX` in the console output.
+**How to find a chat ID**: operator sends `/start` to `@ariflow_bot`. The bot logs `chat_id=...` in the console output.
 
 ---
 
@@ -344,7 +353,7 @@ Generated when a safety rules update is issued.
 
 **Encodes**: `https://t.me/ariflow_bot?start=ack_[version]`
 
-When scanned: Telegram opens → bot records operator name + timestamp → supervisor can check `/ack_status` to see who has and hasn't acknowledged. Version increments with each `/update`, expiring old QR codes immediately.
+When scanned: Telegram opens → bot records operator name + timestamp, writes the acknowledgment to `logs/audit.log`, and the supervisor can check `/ack_status` to see who has and hasn't acknowledged. Version increments with each `/update`, expiring old QR codes immediately.
 
 ---
 
@@ -357,6 +366,7 @@ Every significant event is written to `logs/audit.log` with a UTC timestamp:
 [2026-04-12T07:00:00Z] TRN_START: Serena on training slot. Camille covering B-5 (S-Gamma).
 [2026-04-12T07:30:00Z] TRN_END: Serena returned to station B-5.
 [2026-04-12T08:00:00Z] SWAP approved: Alonso ↔ Luca.
+[2026-04-12T08:05:00Z] ACK: Luca acknowledged rules v1.
 ```
 
 The log is append-only and does not reset between bot restarts — it persists across shifts.
@@ -366,26 +376,32 @@ The log is append-only and does not reset between bot restarts — it persists a
 ## Project Structure
 
 ```
-agile-workflow/
-├── .env                     # BOT_TOKEN (never commit this)
+ariflow-bot/
+├── .env                     # BOT_TOKEN and SUPERVISOR_IDS (never commit this)
 ├── .gitignore
+├── LICENSE
 ├── requirements.txt
 ├── main.py                  # Entry point (asyncio.run — Python 3.12+ compatible)
-├── config.py                # Token + supervisor IDs
+├── config.py                # Loads BOT_TOKEN and SUPERVISOR_IDS from .env
 ├── state.py                 # In-memory shift state (resets on new CSV upload)
 ├── orchestrator.py          # Command routing + validation layer
+├── ONBOARDING.md            # Supervisor and operator setup guide
+├── README.md
 ├── agents/
 │   ├── csv_parser.py        # Agent 1: parse CSV → load schedule
 │   ├── daily_briefing.py    # Agent 2: entry QR + check-in + announcements
 │   ├── sick_leave.py        # Agent 3: /sick + capability-matched reallocation
 │   ├── rules_ack.py         # Agent 4: /update + QR + ack tracking
-│   └── shift_coordinator.py # Agent 5: /trn_start /trn_end /swap
+│   ├── shift_coordinator.py # Agent 5: /trn_start /trn_end /swap
+│   └── dashboard.py         # Live /dashboard view
 ├── data/
 │   ├── sample_schedule.csv  # Full shift schedule (morning + afternoon, anonymised)
 │   ├── capabilities.json    # Operator → qualified station types
 │   └── operators.json       # Operator name → Telegram chat ID
+├── tests/
+│   └── test_minimal_fixes.py
 └── logs/
-    └── audit.log            # Timestamped event log (append-only)
+    └── audit.log            # Created at runtime; timestamped event log (append-only)
 ```
 
 ---
@@ -393,7 +409,7 @@ agile-workflow/
 ## Running the Bot
 
 ```bash
-cd path/to/agile-workflow
+cd path/to/ariflow-bot
 pip install -r requirements.txt
 python main.py
 ```
@@ -413,6 +429,7 @@ Stop with `Ctrl+C`.
 ### First-time setup checklist
 
 - [ ] Token is in `.env` as `BOT_TOKEN=...`
+- [ ] Supervisor chat IDs are in `.env` as `SUPERVISOR_IDS=...` (comma-separated)
 - [ ] Your chat ID is in `data/operators.json` (send `/start` to get it from the logs)
 - [ ] `data/capabilities.json` reflects actual operator qualifications per station type
 - [ ] `data/operators.json` has chat IDs for all operators (fill in as each person registers)
@@ -424,7 +441,7 @@ Stop with `Ctrl+C`.
 | Package | Purpose |
 |---|---|
 | `python-telegram-bot==21.*` | Async Telegram bot framework |
-| `python-dotenv` | Loads `.env` for the bot token |
+| `python-dotenv` | Loads `.env` for `BOT_TOKEN` and `SUPERVISOR_IDS` |
 | `qrcode[pil]` | Generates QR code images (entry check-in + rules acknowledgment) |
 
 > **Python 3.12+ note**: `run_polling()` and `Updater.idle()` from PTB 21 do not work with Python 3.12+ due to `asyncio.get_event_loop()` removal. `main.py` uses `asyncio.run()` with an explicit async context manager — this is the correct pattern.
